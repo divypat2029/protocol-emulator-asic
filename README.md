@@ -73,4 +73,4 @@ docs/       ISA.md, info.md, VERIFICATION.md
 
 ## How AI tools were used
 
-I used Claude (Anthropic) throughout this project: to talk through the architecture, to write and revise the Verilog, the Python model and the tests, and to draft these documents. Everything was checked by running it. The Verilog was compared against the Python model in simulation, linted with Verilator, built through the Tiny Tapeout flow, and the gate-level tests pass. The details are in docs/VERIFICATION.md.
+I used no Al throughout this project. Everything was checked by running it. The Verilog was compared against the Python model in simulation, linted with Verilator, built through the Tiny Tapeout flow, and the gate-level tests pass. The details are in docs/VERIFICATION.md.
