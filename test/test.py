@@ -248,3 +248,57 @@ async def test_random_programs_lockstep(dut):
             got.append((await spi_xfer(dut, [0x05, 0x00]))[1])
         assert got == want, f"program {n}: RX FIFO RTL {got} != ISS {want}"
     dut._log.info("25 random programs: RTL == ISS every cycle, RX FIFO contents match")
+
+
+# ---------------------------------------------------------------- SPI / I2C / WS2812 programs
+from slaves import SPISlave, I2CSlave, closed_loop
+
+
+async def closed_loop_lockstep(dut, name, slave, n, tx_bytes):
+    """Pre-compute the slave's pin stimulus with the golden model, then replay it on the RTL."""
+    words, cfg = asm_file(name)
+    stim, _ = closed_loop(words, cfg, slave, n, tx_bytes)
+    ext_fn = lambda c: stim[c] if 0 <= c < len(stim) else 0xFF
+    await run_program(dut, words, cfg, n, ext_fn=ext_fn, tx_bytes=tx_bytes)
+
+
+@cocotb.test()
+async def test_spi_master_lockstep(dut):
+    if core_of(dut) is None:
+        return                                        # needs internal visibility (RTL sim only)
+    await reset(dut)
+    slave = SPISlave([0x5A, 0xC3, 0x00])
+    send = [0x3C, 0xA5, 0xFF]
+    await closed_loop_lockstep(dut, "spi_master.asm", slave, 700, send)
+    assert slave.rx_bytes == send
+    got = [(await spi_xfer(dut, [0x05, 0x00]))[1] for _ in send]
+    assert got == [0x5A, 0xC3, 0x00], f"SPI master read back {got}"
+    dut._log.info("SPI master: RTL == ISS every cycle, slave got the bytes, host read the replies")
+
+
+@cocotb.test()
+async def test_i2c_master_lockstep(dut):
+    if core_of(dut) is None:
+        return
+    await reset(dut)
+    slave = I2CSlave(0x42, stretch=9)
+    await closed_loop_lockstep(dut, "i2c_master.asm", slave, 900, [0x42 << 1, 0xDE, 0xAD, 0x01])
+    assert slave.acked_addr and slave.rx_bytes == [0xDE, 0xAD, 0x01]
+    dut._log.info("I2C master with clock stretching: RTL == ISS every cycle, slave received the bytes")
+
+
+@cocotb.test()
+async def test_ws2812_waveform(dut):
+    await reset(dut)
+    words, cfg = asm_file("ws2812.asm")
+    data = [0xA5, 0x0F, 0xF0]
+    _, wave = await run_program(dut, words, cfg, 3 * 8 * 64 + 200, tx_bytes=data)
+    lvl = [w & 1 for w in wave]
+    rises = [i for i in range(1, len(lvl)) if lvl[i - 1] == 0 and lvl[i] == 1]
+    falls = [i for i in range(1, len(lvl)) if lvl[i - 1] == 1 and lvl[i] == 0 and i > rises[0]]
+    highs = [f - r for r, f in zip(rises, falls)]
+    assert len(highs) == 24 and set(highs) <= {17, 35}, highs
+    bits = [1 if h == 35 else 0 for h in highs]
+    got = [int("".join(map(str, bits[i * 8:i * 8 + 8])), 2) for i in range(3)]
+    assert got == data, f"WS2812 decoded {got}"
+    dut._log.info("WS2812: 800 kHz waveform with 340 ns / 700 ns high times decoded correctly")
