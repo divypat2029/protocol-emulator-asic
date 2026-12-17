@@ -3,8 +3,8 @@
 .out_count 1
 .set_base 0
 .set_count 1
+    set pins, 1          ; idle high first, so enabling the output does not glitch the line
     set pindirs, 1
-    set pins, 1          ; idle high
 start:
     pull block           ; wait for a byte from the host
     set pins, 0 [6]      ; start bit (7 cycles)
