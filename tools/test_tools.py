@@ -7,6 +7,11 @@ from isa import *
 EX = os.path.join(os.path.dirname(__file__), "..", "examples")
 
 
+def load_words(name):
+    words, cfg, _ = assemble(open(os.path.join(EX, name)).read())
+    return words, cfg
+
+
 def load(src_or_file, is_file=False):
     text = open(os.path.join(EX, src_or_file)).read() if is_file else src_or_file
     words, cfg, _ = assemble(text)
@@ -195,3 +200,51 @@ def test_uart_loopback():
         line = tx.tick(0xFF) | 0xFE
         rx.tick(line)
     assert rx.host_pop_rx() == 0x9C
+
+
+# ---------- SPI / I2C / WS2812 example programs ----------
+from slaves import SPISlave, I2CSlave, closed_loop
+
+
+def test_spi_master():
+    words, cfg = load_words("spi_master.asm")
+    slave = SPISlave([0x5A, 0xC3, 0x00])
+    send = [0x3C, 0xA5, 0xFF]
+    _, iss = closed_loop(words, cfg, slave, 700, tx_bytes=send)
+    assert slave.rx_bytes == send
+    assert [iss.host_pop_rx() for _ in send] == [0x5A, 0xC3, 0x00]
+
+
+def test_i2c_master_write_with_stretching():
+    words, cfg = load_words("i2c_master.asm")
+    slave = I2CSlave(0x42, stretch=9)
+    _, iss = closed_loop(words, cfg, slave, 900, tx_bytes=[0x42 << 1, 0xDE, 0xAD, 0x01])
+    assert slave.acked_addr and slave.rx_bytes == [0xDE, 0xAD, 0x01]
+    assert slave.stops >= 1
+
+
+def test_i2c_master_nack():
+    words, cfg = load_words("i2c_master.asm")
+    slave = I2CSlave(0x50)                       # nobody at 0x42
+    _, iss = closed_loop(words, cfg, slave, 400, tx_bytes=[0x42 << 1])
+    assert not slave.acked_addr and slave.rx_bytes == [] and slave.stops >= 1
+
+
+def test_ws2812_timing():
+    words, cfg = load_words("ws2812.asm")
+    data = [0xA5, 0x0F, 0xF0]
+    c = Core(words, Config(**cfg))
+    for b in data:
+        c.host_push_tx(b)
+    wave = [w & 1 for w in c.run(3 * 8 * 64 + 200)]
+    edges = [i for i in range(1, len(wave)) if wave[i] != wave[i - 1]]
+    rises, falls = edges[0::2], edges[1::2]
+    bits = []
+    for r, f in zip(rises, falls):
+        high = f - r
+        assert high in (17, 35), f"unexpected high time {high}"
+        bits.append(1 if high == 35 else 0)
+    got = [int("".join(map(str, bits[i * 8:i * 8 + 8])), 2) for i in range(3)]
+    assert got == data
+    periods = [b - a for a, b in zip(rises, rises[1:])]
+    assert all(62 <= p <= 66 for p in periods), periods
