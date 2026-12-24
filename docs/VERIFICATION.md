@@ -39,7 +39,7 @@ The random test generates only valid instruction encodings and covers every inst
 
 - No formal verification yet. The random lock-step test is the main substitute.
 - The comparison model and the Verilog were written by the same person (with AI help), so a misreading of the specification could appear in both. The protocol tests (decoding real UART, SPI and I2C behaviour against independent slave models and the WS2812 timing numbers) are the guard against that.
-- Nothing has run on silicon yet.
+- Nothing has run on silicon yet..
 
 ## Reproducing
 
