@@ -39,3 +39,10 @@ retries every cycle; its delay starts after it finally executes.
 - `tools/asm.py prog.asm -o prog.hex` writes `prog.hex` (one 16-bit word per line) and `prog.cfg.json`
 - `tools/iss.py` is the cycle-accurate golden model the RTL will be checked against
 - `python -m pytest tools/test_tools.py` runs the tests
+
+## Hardware notes
+- Protocol inputs go through a 2-flop synchroniser, so the core sees a pin change 2 core cycles after it happens
+  on the pad. The golden model takes this as `ext_fn(c - 2)` in the lock-step test; account for it in tight timing.
+- ISR/OSR bit counters exist in the golden model only; no instruction reads them, so the RTL leaves them out.
+- The host must load all 32 program words (the assembler pads with NOPs); program memory is not reset.
+- Core clock = chip clock. The host SPI clock must stay below clk/4.
