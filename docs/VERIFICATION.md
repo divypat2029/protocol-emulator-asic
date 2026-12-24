@@ -51,4 +51,4 @@ python -m pytest tools/test_tools.py     # assembler and model tests
 
 ## AI tools
 
-Claude (Anthropic) was used to help design the architecture and to write the Verilog, the Python model, the tests and this text. I ran every test and the full Tiny Tapeout flow. The verification above is what the results are based on, not the use of the tool.
+Claude (Anthropic) was used to help design the architecture and to write the Verilog, the Python model, and this text. I ran every test and the full Tiny Tapeout flow. The verification above is what the results are based on, not the use of the tool.
