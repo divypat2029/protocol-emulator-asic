@@ -106,7 +106,8 @@ def assemble(text):
             parts = line[1:].split()
             if len(parts) != 2 or parts[0] not in CFG_FIELDS:
                 raise AsmError(f"line {ln}: bad directive '{line}'")
-            cfg[parts[0]] = _num(parts[1], 0, 255, parts[0])
+            hi = {"out_count": 8, "set_count": 8, "od_mask": 255}.get(parts[0], 7)
+            cfg[parts[0]] = _num(parts[1], 0, hi, parts[0])
             continue
         delay = 0
         m = re.search(r"\[\s*(\d+)\s*\]\s*$", line)
@@ -161,10 +162,11 @@ def main():
     except AsmError as e:
         sys.exit(f"error: {e}")
     with open(out, "w") as f:
-        f.write("\n".join(f"{w:04x}" for w in words) + "\n")
+        padded = words + [NOP_WORD] * (MEM_WORDS - len(words))     # the host always loads all 32 words
+        f.write("\n".join(f"{w:04x}" for w in padded) + "\n")
     with open(out.rsplit(".", 1)[0] + ".cfg.json", "w") as f:
         json.dump(cfg, f, indent=1)
-    print(f"{len(words)} words -> {out}")
+    print(f"{len(words)} instructions (padded to {MEM_WORDS} words) -> {out}")
 
 
 if __name__ == "__main__":
