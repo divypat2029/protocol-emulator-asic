@@ -73,4 +73,4 @@ docs/       ISA.md, info.md, VERIFICATION.md
 
 ## How AI tools were used
 
-I used no Al throughout this project. Everything was checked by running it. The Verilog was compared against the Python model in simulation, linted with Verilator, built through the Tiny Tapeout flow, and the gate-level tests pass. The details are in docs/VERIFICATION.md.
+Claude (Anthropic) was used to help design the architecture and to write the Verilog, the Python model, and this text. I ran every test and the full Tiny Tapeout flow. The verification above is what the results are based on, not the use of the tool.. The details are in docs/VERIFICATION.md.
